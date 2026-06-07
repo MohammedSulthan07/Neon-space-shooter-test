@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>NOVA SIEGE — Space Shooter</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --neon-cyan: #00f5ff;
+    --neon-pink: #ff006e;
+    --neon-yellow: #ffe600;
+    --neon-green: #39ff14;
+    --deep-space: #020815;
+    --mid-space: #050d20;
+    --panel-bg: rgba(0,245,255,0.05);
+    --panel-border: rgba(0,245,255,0.25);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--deep-space);
+    font-family: 'Orbitron', monospace;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #game-wrapper {
+    position: relative;
+    width: min(480px, 100vw);
+    height: min(780px, 100vh);
+    overflow: hidden;
+    background: var(--deep-space);
+    box-shadow: 0 0 60px rgba(0,245,255,0.15), 0 0 120px rgba(255,0,110,0.08);
+  }
+
+  canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: block;
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    z-index: 20;
+    padding: 28px;
+    background: linear-gradient(180deg, rgba(2,8,21,0.97) 0%, rgba(5,13,32,0.95) 100%);
+    text-align: center;
+  }
+
+  .screen.hidden { display: none; }
+
+  .game-title {
+    font-size: clamp(28px, 8vw, 42px);
+    font-weight: 900;
+    letter-spacing: 6px;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 20px var(--neon-cyan), 0 0 60px rgba(0,245,255,0.4);
+    line-height: 1;
+    animation: titlePulse 2.5s ease-in-out infinite;
+  }
+
+  .game-subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: rgba(0,245,255,0.5);
+    text-transform: uppercase;
+  }
+
+  @keyframes titlePulse {
+    0%,100% { text-shadow: 0 0 20px var(--neon-cyan), 0 0 60px rgba(0,245,255,0.4); }
+    50% { text-shadow: 0 0 30px var(--neon-cyan), 0 0 90px rgba(0,245,255,0.6), 0 0 150px rgba(0,245,255,0.2); }
+  }
+
+  .section-title {
+    font-size: 12px;
+    letter-spacing: 4px;
+    color: rgba(0,245,255,0.6);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .control-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    width: 100%;
+    max-width: 340px;
+  }
+
+  .control-card {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    text-align: left;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .control-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(0,245,255,0.06), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.4s;
+  }
+
+  .control-card:hover::before, .control-card:active::before { transform: translateX(100%); }
+
+  .control-card:hover, .control-card:active {
+    border-color: var(--neon-cyan);
+    background: rgba(0,245,255,0.1);
+    box-shadow: 0 0 20px rgba(0,245,255,0.15), inset 0 0 20px rgba(0,245,255,0.05);
+    transform: scale(1.01);
+  }
+
+  .control-card.disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .ctrl-icon { font-size: 28px; flex-shrink: 0; }
+
+  .ctrl-info h3 {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--neon-cyan);
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+  }
+
+  .ctrl-info p {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 1px;
+  }
+
+  .badge {
+    position: absolute;
+    right: 10px;
+    top: 8px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+  }
+  .badge-pc { background: rgba(0,245,255,0.15); color: var(--neon-cyan); border: 1px solid rgba(0,245,255,0.3); }
+  .badge-mobile { background: rgba(255,0,110,0.15); color: var(--neon-pink); border: 1px solid rgba(255,0,110,0.3); }
+
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 10;
+    pointer-events: none;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    background: linear-gradient(180deg, rgba(2,8,21,0.85) 0%, transparent 100%);
+  }
+
+  .hud-left, .hud-right { display: flex; flex-direction: column; gap: 4px; }
+
+  .hud-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: rgba(0,245,255,0.4);
+  }
+  .hud-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px var(--neon-cyan);
+    letter-spacing: 2px;
+  }
+  .hud-right { align-items: flex-end; }
+
+  #level-banner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 30;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  #level-banner.show { opacity: 1; }
+  #level-banner h2 {
+    font-size: 32px;
+    font-weight: 900;
+    color: var(--neon-yellow);
+    text-shadow: 0 0 30px var(--neon-yellow);
+    letter-spacing: 4px;
+  }
+  #level-banner p {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: rgba(255,230,0,0.6);
+    letter-spacing: 3px;
+    margin-top: 4px;
+  }
+
+  /* Health bar */
+  #health-bar-wrap {
+    position: absolute;
+    bottom: 110px;
+    left: 14px; right: 14px;
+    z-index: 10;
+    pointer-events: none;
+  }
+  #health-bar-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: rgba(0,245,255,0.4);
+    margin-bottom: 4px;
+  }
+  #health-bar-track {
+    width: 100%;
+    height: 5px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  #health-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--neon-green), #00ff88);
+    border-radius: 3px;
+    transition: width 0.2s, background 0.4s;
+    box-shadow: 0 0 8px var(--neon-green);
+  }
+
+  /* Power-up indicator */
+  #powerup-display {
+    position: absolute;
+    bottom: 120px;
+    right: 14px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    pointer-events: none;
+  }
+  .powerup-pill {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+    animation: pillGlow 1s ease-in-out infinite alternate;
+  }
+  .pill-shield { background: rgba(0,120,255,0.2); color: #4af; border: 1px solid #4af; }
+  .pill-rapid  { background: rgba(255,230,0,0.2); color: var(--neon-yellow); border: 1px solid var(--neon-yellow); }
+  .pill-spread { background: rgba(255,0,110,0.2); color: var(--neon-pink); border: 1px solid var(--neon-pink); }
+  .pill-speed  { background: rgba(57,255,20,0.2); color: var(--neon-green); border: 1px solid var(--neon-green); }
+  @keyframes pillGlow { from { opacity: 0.7; } to { opacity: 1; } }
+
+  /* ── GOD MODE ── */
+  #godmode-indicator {
+    position: absolute;
+    top: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 11;
+    pointer-events: none;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  #godmode-indicator.active { display: flex; }
+  #godmode-pill {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    padding: 4px 14px;
+    border-radius: 20px;
+    background: rgba(255,215,0,0.15);
+    border: 1px solid gold;
+    color: gold;
+    text-shadow: 0 0 8px gold;
+    animation: godPulse 1.2s ease-in-out infinite;
+    white-space: nowrap;
+  }
+  @keyframes godPulse {
+    0%,100% { box-shadow: 0 0 8px rgba(255,215,0,0.4); opacity: 0.85; }
+    50%      { box-shadow: 0 0 20px rgba(255,215,0,0.8); opacity: 1; }
+  }
+
+  /* GOD MODE toast */
+  #godmode-toast {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 40;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  #godmode-toast.show { opacity: 1; }
+  #godmode-toast h2 {
+    font-size: 26px;
+    font-weight: 900;
+    color: gold;
+    text-shadow: 0 0 30px gold, 0 0 60px rgba(255,215,0,0.5);
+    letter-spacing: 4px;
+  }
+  #godmode-toast p {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: rgba(255,215,0,0.6);
+    letter-spacing: 3px;
+    margin-top: 4px;
+  }
+
+  /* On-screen buttons */
+  #touch-controls {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 100px;
+    z-index: 15;
+    display: none;
+    background: linear-gradient(0deg, rgba(2,8,21,0.9) 0%, transparent 100%);
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+  }
+  #touch-controls.active { display: flex; }
+
+  .dir-pad {
+    display: grid;
+    grid-template-columns: 44px 44px 44px;
+    grid-template-rows: 44px 44px;
+    gap: 4px;
+  }
+
+  .btn-ctrl {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    color: var(--neon-cyan);
+    transition: background 0.1s, border-color 0.1s;
+    touch-action: none;
+  }
+  .btn-ctrl:active, .btn-ctrl.pressed {
+    background: rgba(0,245,255,0.2);
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0,245,255,0.3);
+  }
+
+  .btn-fire {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background: rgba(255,0,110,0.15);
+    border: 2px solid var(--neon-pink);
+    font-size: 22px;
+    color: var(--neon-pink);
+    box-shadow: 0 0 15px rgba(255,0,110,0.2);
+  }
+  .btn-fire:active, .btn-fire.pressed {
+    background: rgba(255,0,110,0.3);
+    box-shadow: 0 0 25px rgba(255,0,110,0.5);
+  }
+
+  /* Game Over / Win screens */
+  .result-score {
+    font-size: 36px;
+    font-weight: 900;
+    color: var(--neon-yellow);
+    text-shadow: 0 0 20px var(--neon-yellow);
+    letter-spacing: 3px;
+  }
+  .result-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: rgba(255,230,0,0.5);
+    letter-spacing: 4px;
+  }
+
+  .neon-btn {
+    background: transparent;
+    border: 1.5px solid var(--neon-cyan);
+    color: var(--neon-cyan);
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    padding: 13px 30px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    box-shadow: 0 0 15px rgba(0,245,255,0.1);
+  }
+  .neon-btn:hover, .neon-btn:active {
+    background: rgba(0,245,255,0.12);
+    box-shadow: 0 0 25px rgba(0,245,255,0.3);
+  }
+
+  .divider {
+    width: 100%;
+    max-width: 300px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--panel-border), transparent);
+  }
+
+  /* Tilt calibration */
+  #tilt-hint {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: rgba(0,245,255,0.5);
+    letter-spacing: 2px;
+    text-align: center;
+    max-width: 280px;
+    line-height: 1.7;
+  }
+
+  /* Boss health */
+  #boss-health-wrap {
+    position: absolute;
+    top: 58px;
+    left: 14px; right: 14px;
+    z-index: 10;
+    pointer-events: none;
+    display: none;
+  }
+  #boss-health-wrap.show { display: block; }
+  #boss-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: rgba(255,0,110,0.6);
+    margin-bottom: 4px;
+    text-align: center;
+  }
+  #boss-bar-track {
+    width: 100%;
+    height: 5px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  #boss-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--neon-pink), #ff4400);
+    border-radius: 3px;
+    transition: width 0.15s;
+    box-shadow: 0 0 8px var(--neon-pink);
+  }
+
+  /* Star field */
+  #star-canvas { position: absolute; inset: 0; z-index: 0; }
+  #game-canvas { z-index: 5; }
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+
+  <!-- Star background -->
+  <canvas id="star-canvas"></canvas>
+  <!-- Main game canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="hud-label">SCORE</div>
+      <div class="hud-value" id="score-val">000000</div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-label">LEVEL</div>
+      <div class="hud-value" id="level-val">01</div>
+    </div>
+  </div>
+
+  <!-- Boss health bar -->
+  <div id="boss-health-wrap">
+    <div id="boss-label">⚠ BOSS ENTITY ⚠</div>
+    <div id="boss-bar-track"><div id="boss-bar-fill" style="width:100%"></div></div>
+  </div>
+
+  <!-- Health bar -->
+  <div id="health-bar-wrap" class="hidden">
+    <div id="health-bar-label">HULL INTEGRITY</div>
+    <div id="health-bar-track"><div id="health-bar-fill" style="width:100%"></div></div>
+  </div>
+
+  <!-- Active power-ups -->
+  <div id="powerup-display"></div>
+
+
+    <h2 id="banner-title">LEVEL 1</h2>
+    <p id="banner-sub">ENGAGE</p>
+  </div>
+
+  <!-- Level Banner -->
+  <div id="level-banner">
+    <h2 id="banner-title">LEVEL 1</h2>
+    <p id="banner-sub">ENGAGE</p>
+  </div>
+
+  <!-- God Mode Indicator (persistent HUD badge) -->
+  <div id="godmode-indicator">
+    <div id="godmode-pill">✦ GOD MODE ACTIVE ✦</div>
+  </div>
+
+  <!-- God Mode Toast (activation flash) -->
+  <div id="godmode-toast">
+    <h2>⚡ GOD MODE ⚡</h2>
+    <p>HULL INTEGRITY ∞</p>
+  </div>
+
+  <!-- On-screen touch controls -->
+  <div id="touch-controls">
+    <div class="dir-pad">
+      <div></div>
+      <div class="btn-ctrl" id="btn-up" style="grid-column:2">▲</div>
+      <div></div>
+      <div class="btn-ctrl" id="btn-left">◀</div>
+      <div class="btn-ctrl" id="btn-down">▼</div>
+      <div class="btn-ctrl" id="btn-right">▶</div>
+    </div>
+    <button class="btn-ctrl btn-fire" id="btn-fire">🔥</button>
+  </div>
+
+  <!-- CONTROL SELECT SCREEN -->
+  <div class="screen" id="screen-control">
+    <div class="game-title">NOVA SIEGE</div>
+    <div class="game-subtitle">DEEP SPACE COMBAT SYSTEM v2.6</div>
+    <div class="divider"></div>
+    <div class="section-title">SELECT CONTROL SCHEME</div>
+    <div class="control-grid">
+      <div class="control-card" id="ctrl-buttons">
+        <div class="ctrl-icon">🎮</div>
+        <div class="ctrl-info">
+          <h3>ON-SCREEN BUTTONS</h3>
+          <p>TAP D-PAD TO MOVE · FIRE BUTTON TO SHOOT</p>
+        </div>
+      </div>
+      <div class="control-card" id="ctrl-arrows">
+        <div class="ctrl-icon">⌨️</div>
+        <div class="ctrl-info">
+          <h3>ARROW KEYS</h3>
+          <p>ARROW KEYS TO MOVE · SPACE TO SHOOT</p>
+        </div>
+        <span class="badge badge-pc">PC ONLY</span>
+      </div>
+      <div class="control-card" id="ctrl-tilt">
+        <div class="ctrl-icon">📱</div>
+        <div class="ctrl-info">
+          <h3>TILT SENSOR</h3>
+          <p>TILT DEVICE TO MOVE · TAP TO SHOOT</p>
+        </div>
+        <span class="badge badge-mobile">MOBILE ONLY</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TILT CALIBRATE SCREEN -->
+  <div class="screen hidden" id="screen-tilt">
+    <div class="game-title" style="font-size:28px">TILT READY</div>
+    <div class="ctrl-icon" style="font-size:60px;animation:titlePulse 1.5s infinite">📱</div>
+    <div id="tilt-hint">
+      Hold your device upright.<br>
+      Tilt LEFT / RIGHT to steer your ship.<br>
+      TAP anywhere on the screen to fire.
+    </div>
+    <button class="neon-btn" id="tilt-start-btn">BEGIN MISSION</button>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div class="screen hidden" id="screen-gameover">
+    <div class="game-title" style="color:var(--neon-pink);font-size:32px;text-shadow:0 0 20px var(--neon-pink)">SHIP DESTROYED</div>
+    <div class="result-label">FINAL SCORE</div>
+    <div class="result-score" id="go-score">000000</div>
+    <div class="result-label" id="go-level">REACHED LEVEL 1</div>
+    <div class="divider"></div>
+    <button class="neon-btn" id="btn-restart">RETRY MISSION</button>
+  </div>
+
+  <!-- WIN SCREEN -->
+  <div class="screen hidden" id="screen-win">
+    <div class="game-title" style="color:var(--neon-yellow);font-size:28px;text-shadow:0 0 20px var(--neon-yellow)">SECTOR CLEARED</div>
+    <div style="font-size:50px">🏆</div>
+    <div class="result-label">FINAL SCORE</div>
+    <div class="result-score" id="win-score">000000</div>
+    <div class="divider"></div>
+    <button class="neon-btn" id="btn-restart2">PLAY AGAIN</button>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  SVG ASSET DEFINITIONS (all hardcoded inline)
+// ─────────────────────────────────────────────
+const SVG_ASSETS = {};
+
+// Player Ship (sleek cyan fighter)
+SVG_ASSETS.player = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 60" width="48" height="60">
+  <defs>
+    <filter id="glow-p"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <!-- Engine glow -->
+  <ellipse cx="24" cy="54" rx="8" ry="4" fill="#00f5ff" opacity="0.3"/>
+  <!-- Body -->
+  <path d="M24 4 L36 44 L24 38 L12 44 Z" fill="#0a1628" stroke="#00f5ff" stroke-width="1.5"/>
+  <!-- Cockpit -->
+  <ellipse cx="24" cy="22" rx="5" ry="8" fill="#00f5ff" opacity="0.8" filter="url(#glow-p)"/>
+  <!-- Wings -->
+  <path d="M12 44 L2 52 L12 48 Z" fill="#00a0cc"/>
+  <path d="M36 44 L46 52 L36 48 Z" fill="#00a0cc"/>
+  <!-- Center stripe -->
+  <line x1="24" y1="8" x2="24" y2="38" stroke="#00f5ff" stroke-width="1" opacity="0.5"/>
+  <!-- Engines -->
+  <rect x="19" y="44" width="10" height="8" rx="2" fill="#003344" stroke="#00f5ff" stroke-width="1"/>
+  <!-- Thruster flame -->
+  <path d="M21 52 Q24 62 27 52" fill="#ff6600" opacity="0.8"/>
+</svg>`;
+
+// Enemy Type 1 — Scout (pink diamond)
+SVG_ASSETS.enemy1 = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44">
+  <defs><filter id="glow-e1"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <path d="M22 2 L42 22 L22 42 L2 22 Z" fill="#1a0010" stroke="#ff006e" stroke-width="2" filter="url(#glow-e1)"/>
+  <path d="M22 10 L34 22 L22 34 L10 22 Z" fill="#ff006e" opacity="0.25"/>
+  <circle cx="22" cy="22" r="5" fill="#ff006e" opacity="0.9" filter="url(#glow-e1)"/>
+  <line x1="22" y1="2" x2="22" y2="42" stroke="#ff006e" stroke-width="0.5" opacity="0.4"/>
+  <line x1="2" y1="22" x2="42" y2="22" stroke="#ff006e" stroke-width="0.5" opacity="0.4"/>
+</svg>`;
+
+// Enemy Type 2 — Gunship (green hexagon)
+SVG_ASSETS.enemy2 = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" width="50" height="50">
+  <defs><filter id="glow-e2"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <polygon points="25,3 47,14 47,36 25,47 3,36 3,14" fill="#0a1a0a" stroke="#39ff14" stroke-width="2" filter="url(#glow-e2)"/>
+  <polygon points="25,12 37,18 37,32 25,38 13,32 13,18" fill="#39ff14" opacity="0.15"/>
+  <circle cx="25" cy="25" r="6" fill="#39ff14" opacity="0.8" filter="url(#glow-e2)"/>
+  <rect x="10" y="23" width="8" height="4" rx="1" fill="#39ff14" opacity="0.6"/>
+  <rect x="32" y="23" width="8" height="4" rx="1" fill="#39ff14" opacity="0.6"/>
+</svg>`;
+
+// Enemy Type 3 — Destroyer (orange triangle)
+SVG_ASSETS.enemy3 = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54" width="54" height="54">
+  <defs><filter id="glow-e3"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <path d="M27 3 L51 48 L3 48 Z" fill="#1a0800" stroke="#ff8800" stroke-width="2.5" filter="url(#glow-e3)"/>
+  <path d="M27 14 L41 40 L13 40 Z" fill="#ff8800" opacity="0.2"/>
+  <circle cx="27" cy="30" r="7" fill="#ff8800" opacity="0.85" filter="url(#glow-e3)"/>
+  <rect x="24" y="40" width="6" height="8" rx="1" fill="#ff8800" opacity="0.5"/>
+</svg>`;
+
+// Boss — giant skull-ship
+SVG_ASSETS.boss = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" width="100" height="80">
+  <defs>
+    <filter id="glow-boss"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <radialGradient id="bossGrad" cx="50%" cy="40%">
+      <stop offset="0%" stop-color="#ff006e" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#330011" stop-opacity="1"/>
+    </radialGradient>
+  </defs>
+  <!-- Main hull -->
+  <ellipse cx="50" cy="40" rx="48" ry="35" fill="url(#bossGrad)" stroke="#ff006e" stroke-width="2.5" filter="url(#glow-boss)"/>
+  <!-- Eye sockets -->
+  <ellipse cx="35" cy="32" rx="9" ry="11" fill="#000" stroke="#ff006e" stroke-width="1.5"/>
+  <ellipse cx="65" cy="32" rx="9" ry="11" fill="#000" stroke="#ff006e" stroke-width="1.5"/>
+  <!-- Eye glows -->
+  <ellipse cx="35" cy="32" rx="5" ry="6" fill="#ff006e" opacity="0.9" filter="url(#glow-boss)"/>
+  <ellipse cx="65" cy="32" rx="5" ry="6" fill="#ff006e" opacity="0.9" filter="url(#glow-boss)"/>
+  <!-- Jaw teeth -->
+  <path d="M28 56 L34 66 L40 56 L46 66 L52 56 L58 66 L64 56 L70 66 L76 56" fill="none" stroke="#ff006e" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Wing fins -->
+  <path d="M2 30 L18 20 L18 55 Z" fill="#220010" stroke="#ff006e" stroke-width="1.5"/>
+  <path d="M98 30 L82 20 L82 55 Z" fill="#220010" stroke="#ff006e" stroke-width="1.5"/>
+  <!-- Center spine -->
+  <line x1="50" y1="10" x2="50" y2="55" stroke="#ff006e" stroke-width="1" opacity="0.5"/>
+  <!-- Cannons -->
+  <rect x="14" y="45" width="12" height="5" rx="2" fill="#ff006e" opacity="0.7"/>
+  <rect x="74" y="45" width="12" height="5" rx="2" fill="#ff006e" opacity="0.7"/>
+</svg>`;
+
+// Player bullet (cyan laser bolt)
+SVG_ASSETS.bullet = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6 20" width="6" height="20">
+  <defs><filter id="glow-b"><feGaussianBlur stdDeviation="1.5" result="bl"/><feMerge><feMergeNode in="bl"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <rect x="2" y="0" width="2" height="20" rx="1" fill="#00f5ff" filter="url(#glow-b)"/>
+  <rect x="1.5" y="0" width="3" height="8" rx="1.5" fill="white" opacity="0.8"/>
+</svg>`;
+
+// Enemy bullet (red orb)
+SVG_ASSETS.ebullet = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10">
+  <defs><filter id="glow-eb"><feGaussianBlur stdDeviation="1.5" result="bl"/><feMerge><feMergeNode in="bl"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <circle cx="5" cy="5" r="4" fill="#ff006e" filter="url(#glow-eb)"/>
+  <circle cx="5" cy="5" r="2" fill="white" opacity="0.6"/>
+</svg>`;
+
+// Spread bullet
+SVG_ASSETS.sbullet = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6 14" width="6" height="14">
+  <defs><filter id="glow-sb"><feGaussianBlur stdDeviation="1.5" result="bl"/><feMerge><feMergeNode in="bl"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <rect x="2" y="0" width="2" height="14" rx="1" fill="#ffe600" filter="url(#glow-sb)"/>
+</svg>`;
+
+// Powerup — Shield
+SVG_ASSETS.pu_shield = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <path d="M16 2 L28 8 L28 18 Q28 26 16 30 Q4 26 4 18 L4 8 Z" fill="rgba(0,120,255,0.2)" stroke="#4af" stroke-width="2"/>
+  <text x="16" y="22" text-anchor="middle" font-size="14" fill="#4af">🛡</text>
+</svg>`;
+
+// Powerup — Rapid Fire
+SVG_ASSETS.pu_rapid = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <circle cx="16" cy="16" r="14" fill="rgba(255,230,0,0.15)" stroke="#ffe600" stroke-width="2"/>
+  <text x="16" y="22" text-anchor="middle" font-size="14" fill="#ffe600">⚡</text>
+</svg>`;
+
+// Powerup — Spread Shot
+SVG_ASSETS.pu_spread = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <circle cx="16" cy="16" r="14" fill="rgba(255,0,110,0.15)" stroke="#ff006e" stroke-width="2"/>
+  <text x="16" y="22" text-anchor="middle" font-size="14" fill="#ff006e">🌀</text>
+</svg>`;
+
+// Powerup — Speed Boost
+SVG_ASSETS.pu_speed = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <circle cx="16" cy="16" r="14" fill="rgba(57,255,20,0.15)" stroke="#39ff14" stroke-width="2"/>
+  <text x="16" y="22" text-anchor="middle" font-size="14" fill="#39ff14">🚀</text>
+</svg>`;
+
+// ─────────────────────────────────────────────
+//  IMAGE PRE-LOADER (SVG → Image objects)
+// ─────────────────────────────────────────────
+function svgToImage(svgStr) {
+  const blob = new Blob([svgStr], {type:'image/svg+xml'});
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.src = url;
+  return img;
+}
+
+const IMG = {};
+const imageKeys = Object.keys(SVG_ASSETS);
+let loadedCount = 0;
+imageKeys.forEach(k => {
+  IMG[k] = svgToImage(SVG_ASSETS[k]);
+  IMG[k].onload = () => { loadedCount++; };
+});
+
+// ─────────────────────────────────────────────
+//  GAME STATE
+// ─────────────────────────────────────────────
+const W = 480, H = 780;
+let controlMode = null; // 'buttons' | 'arrows' | 'tilt'
+
+const game = {
+  running: false,
+  score: 0,
+  level: 1,
+  maxLevels: 5,
+  player: null,
+  bullets: [],
+  eBullets: [],
+  enemies: [],
+  particles: [],
+  powerups: [],
+  boss: null,
+  bossActive: false,
+  frameCount: 0,
+  spawnTimer: 0,
+  levelKills: 0,
+  killsForLevel: 15,
+  transitioning: false,
+  input: { left:false, right:false, up:false, down:false, fire:false },
+  godMode: false,          // ← cheat: unlimited health
+  godModeUsed: false,      // ← can only be activated once per session
+};
+
+// ─────────────────────────────────────────────
+//  CANVAS SETUP
+// ─────────────────────────────────────────────
+const starCanvas = document.getElementById('star-canvas');
+const sc = starCanvas.getContext('2d');
+const gameCanvas = document.getElementById('game-canvas');
+const ctx = gameCanvas.getContext('2d');
+
+function resizeCanvases() {
+  const w = gameCanvas.parentElement.clientWidth;
+  const h = gameCanvas.parentElement.clientHeight;
+  [starCanvas, gameCanvas].forEach(c => { c.width = w; c.height = h; });
+}
+resizeCanvases();
+
+// ─────────────────────────────────────────────
+//  STARFIELD
+// ─────────────────────────────────────────────
+const stars = [];
+function initStars() {
+  stars.length = 0;
+  for (let i = 0; i < 120; i++) {
+    stars.push({
+      x: Math.random() * starCanvas.width,
+      y: Math.random() * starCanvas.height,
+      r: Math.random() * 1.6 + 0.2,
+      speed: Math.random() * 1.2 + 0.3,
+      opacity: Math.random() * 0.7 + 0.2,
+    });
+  }
+}
+initStars();
+
+function updateStars() {
+  sc.clearRect(0, 0, starCanvas.width, starCanvas.height);
+  stars.forEach(s => {
+    s.y += s.speed * (game.running ? (1 + (game.level - 1) * 0.15) : 0.5);
+    if (s.y > starCanvas.height) { s.y = 0; s.x = Math.random() * starCanvas.width; }
+    sc.beginPath();
+    sc.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    sc.fillStyle = `rgba(255,255,255,${s.opacity})`;
+    sc.fill();
+  });
+}
+
+// ─────────────────────────────────────────────
+//  PLAYER
+// ─────────────────────────────────────────────
+function createPlayer() {
+  return {
+    x: gameCanvas.width / 2,
+    y: gameCanvas.height - 120,
+    w: 48, h: 60,
+    speed: 5,
+    hp: 5, maxHp: 5,
+    fireTimer: 0,
+    fireRate: 14,
+    shieldActive: false,
+    invincible: false,
+    invincibleTimer: 0,
+    powerups: {},
+  };
+}
+
+function drawPlayer(p) {
+  const cw = gameCanvas.width, ch = gameCanvas.height;
+  // God mode golden aura
+  if (game.godMode) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,215,0,${0.5 + 0.3 * Math.sin(game.frameCount * 0.12)})`;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = 'gold';
+    ctx.shadowBlur = 22;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, p.w * 0.9, p.h * 0.82, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Shield
+  if (p.shieldActive) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(80,170,255,0.7)';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#4af';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, p.w * 0.8, p.h * 0.75, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Flash on invincibility
+  if (p.invincible && Math.floor(p.invincibleTimer / 4) % 2 === 0) return;
+  ctx.drawImage(IMG.player, p.x - p.w/2, p.y - p.h/2, p.w, p.h);
+}
+
+function updatePlayer(p) {
+  const cw = gameCanvas.width;
+  const inp = game.input;
+  const spd = p.speed * (p.powerups.speed ? 1.7 : 1);
+
+  if (controlMode === 'tilt') {
+    if (game._tiltX) p.x += game._tiltX * spd * 0.8;
+  } else {
+    if (inp.left)  p.x -= spd;
+    if (inp.right) p.x += spd;
+    if (inp.up)    p.y -= spd;
+    if (inp.down)  p.y += spd;
+  }
+
+  p.x = Math.max(p.w/2, Math.min(cw - p.w/2, p.x));
+  p.y = Math.max(p.h/2, Math.min(gameCanvas.height - p.h/2, p.y));
+
+  p.fireTimer--;
+  const fr = p.powerups.rapid ? Math.floor(p.fireRate * 0.38) : p.fireRate;
+  if (inp.fire && p.fireTimer <= 0) {
+    p.fireTimer = fr;
+    spawnPlayerBullet(p);
+  }
+
+  if (p.invincible) {
+    p.invincibleTimer++;
+    if (p.invincibleTimer > 90) { p.invincible = false; p.invincibleTimer = 0; }
+  }
+
+  // Power-up timers
+  ['shield','rapid','spread','speed'].forEach(k => {
+    if (p.powerups[k]) {
+      p.powerups[k]--;
+      if (p.powerups[k] <= 0) delete p.powerups[k];
+    }
+  });
+  p.shieldActive = !!p.powerups.shield;
+  updatePowerupDisplay(p.powerups);
+}
+
+// ─────────────────────────────────────────────
+//  BULLETS
+// ─────────────────────────────────────────────
+function spawnPlayerBullet(p) {
+  const spread = p.powerups.spread;
+  if (spread) {
+    // 3-way spread
+    [[-0.25, -1], [0, -1], [0.25, -1]].forEach(([dx, dy]) => {
+      game.bullets.push({ x: p.x, y: p.y - 30, dx, dy, speed: 12, type:'spread' });
+    });
+  } else {
+    game.bullets.push({ x: p.x, y: p.y - 30, dx: 0, dy: -1, speed: 13, type:'normal' });
+  }
+}
+
+function updateBullets() {
+  game.bullets = game.bullets.filter(b => {
+    b.x += b.dx * b.speed;
+    b.y += b.dy * b.speed;
+    // Draw
+    if (b.type === 'spread') {
+      ctx.drawImage(IMG.sbullet, b.x - 3, b.y - 7, 6, 14);
+    } else {
+      ctx.drawImage(IMG.bullet, b.x - 3, b.y - 10, 6, 20);
+    }
+    return b.y > -30 && b.x > -10 && b.x < gameCanvas.width + 10;
+  });
+
+  game.eBullets = game.eBullets.filter(b => {
+    b.x += b.dx * b.speed;
+    b.y += b.dy * b.speed;
+    ctx.drawImage(IMG.ebullet, b.x - 5, b.y - 5, 10, 10);
+    return b.y < gameCanvas.height + 20 && b.x > -20 && b.x < gameCanvas.width + 20;
+  });
+}
+
+// ─────────────────────────────────────────────
+//  ENEMIES
+// ─────────────────────────────────────────────
+const ENEMY_TYPES = [
+  { type: 1, w:44, h:44, hp:1, score:100, img:'enemy1', speed:1.6, fireRate:120, shootChance:0.004 },
+  { type: 2, w:50, h:50, hp:2, score:200, img:'enemy2', speed:1.2, fireRate:90,  shootChance:0.006 },
+  { type: 3, w:54, h:54, hp:3, score:350, img:'enemy3', speed:0.9, fireRate:70,  shootChance:0.008 },
+];
+
+function spawnEnemy() {
+  const cw = gameCanvas.width;
+  // Pick type based on level
+  const maxType = Math.min(game.level, 3);
+  const typeIdx = Math.floor(Math.random() * maxType);
+  const tmpl = ENEMY_TYPES[typeIdx];
+  const e = {
+    ...tmpl,
+    x: tmpl.w/2 + Math.random() * (cw - tmpl.w),
+    y: -tmpl.h/2,
+    dy: tmpl.speed + (game.level - 1) * 0.2,
+    fireTimer: Math.floor(Math.random() * tmpl.fireRate),
+    wobble: Math.random() * Math.PI * 2,
+    wobbleSpeed: 0.04 + Math.random() * 0.04,
+    wobbleAmp: 30 + Math.random() * 40,
+  };
+  game.enemies.push(e);
+}
+
+function updateEnemies() {
+  const cw = gameCanvas.width;
+  game.enemies = game.enemies.filter(e => {
+    e.y += e.dy;
+    e.wobble += e.wobbleSpeed;
+    e.x += Math.sin(e.wobble) * 0.8;
+    e.x = Math.max(e.w/2, Math.min(cw - e.w/2, e.x));
+
+    // Enemy shooting
+    e.fireTimer--;
+    if (e.fireTimer <= 0) {
+      e.fireTimer = e.fireRate;
+      if (Math.random() < 0.5 + game.level * 0.08) {
+        const dx = (game.player.x - e.x);
+        const dy = (game.player.y - e.y);
+        const dist = Math.sqrt(dx*dx+dy*dy);
+        game.eBullets.push({ x:e.x, y:e.y+e.h/2, dx: dx/dist, dy: dy/dist, speed: 4 + game.level * 0.4 });
+      }
+    }
+
+    ctx.drawImage(IMG[e.img], e.x - e.w/2, e.y - e.h/2, e.w, e.h);
+    return e.y < gameCanvas.height + e.h && e.hp > 0;
+  });
+}
+
+// ─────────────────────────────────────────────
+//  BOSS
+// ─────────────────────────────────────────────
+function createBoss() {
+  return {
+    x: gameCanvas.width / 2,
+    y: -60,
+    w: 100, h: 80,
+    hp: 80, maxHp: 80,
+    dy: 0.8,
+    settled: false,
+    targetY: 100,
+    phase: 1,
+    fireTimer: 0,
+    moveDir: 1,
+    moveSpeed: 2,
+    wobble: 0,
+    rageMode: false,
+  };
+}
+
+function updateBoss(b) {
+  const cw = gameCanvas.width;
+  // Move into position
+  if (!b.settled) {
+    b.y += b.dy;
+    if (b.y >= b.targetY) { b.y = b.targetY; b.settled = true; }
+  } else {
+    b.x += b.moveDir * b.moveSpeed;
+    if (b.x > cw - b.w/2 - 20 || b.x < b.w/2 + 20) b.moveDir *= -1;
+    b.wobble += 0.05;
+    b.y = b.targetY + Math.sin(b.wobble) * 15;
+  }
+
+  // Rage mode at 30% hp
+  if (b.hp < b.maxHp * 0.3 && !b.rageMode) {
+    b.rageMode = true;
+    b.moveSpeed = 3.5;
+  }
+
+  // Shooting patterns
+  b.fireTimer--;
+  const rate = b.rageMode ? 18 : 30;
+  if (b.fireTimer <= 0 && b.settled) {
+    b.fireTimer = rate;
+    const shots = b.rageMode ? 8 : 5;
+    for (let i = 0; i < shots; i++) {
+      const angle = (Math.PI / (shots - 1)) * i + Math.PI/2 - Math.PI/(shots*2)*(shots-1)/2;
+      // Adjust to shoot downward spread
+      const baseAngle = Math.PI / 2; // straight down
+      const spread = b.rageMode ? Math.PI * 0.8 : Math.PI * 0.5;
+      const a = baseAngle - spread/2 + (spread/(shots-1)) * i;
+      game.eBullets.push({
+        x: b.x + (Math.random()-0.5)*40,
+        y: b.y + b.h/2,
+        dx: Math.cos(a),
+        dy: Math.sin(a),
+        speed: b.rageMode ? 5.5 : 4
+      });
+    }
+  }
+
+  ctx.drawImage(IMG.boss, b.x - b.w/2, b.y - b.h/2, b.w, b.h);
+
+  // Update boss health bar UI
+  document.getElementById('boss-bar-fill').style.width = (b.hp / b.maxHp * 100) + '%';
+}
+
+// ─────────────────────────────────────────────
+//  POWERUPS
+// ─────────────────────────────────────────────
+const POWERUP_DEFS = [
+  { type:'shield', img:'pu_shield', color:'#4af',    label:'SHIELD',    dur:360 },
+  { type:'rapid',  img:'pu_rapid',  color:'#ffe600', label:'RAPID FIRE',dur:300 },
+  { type:'spread', img:'pu_spread', color:'#ff006e', label:'SPREAD',    dur:280 },
+  { type:'speed',  img:'pu_speed',  color:'#39ff14', label:'SPEED',     dur:300 },
+];
+
+function spawnPowerup(x, y) {
+  if (Math.random() > 0.25) return; // 25% drop chance
+  const def = POWERUP_DEFS[Math.floor(Math.random() * POWERUP_DEFS.length)];
+  game.powerups.push({ x, y, ...def, dy: 1.5 });
+}
+
+function updatePowerups() {
+  game.powerups = game.powerups.filter(pu => {
+    pu.y += pu.dy;
+    ctx.drawImage(IMG[pu.img], pu.x - 16, pu.y - 16, 32, 32);
+    // Collect
+    const p = game.player;
+    if (Math.abs(pu.x - p.x) < 30 && Math.abs(pu.y - p.y) < 30) {
+      p.powerups[pu.type] = pu.dur;
+      spawnParticles(pu.x, pu.y, pu.color, 12);
+      return false;
+    }
+    return pu.y < gameCanvas.height + 40;
+  });
+}
+
+function updatePowerupDisplay(pws) {
+  const el = document.getElementById('powerup-display');
+  el.innerHTML = '';
+  POWERUP_DEFS.forEach(def => {
+    if (pws[def.type]) {
+      const div = document.createElement('div');
+      div.className = `powerup-pill pill-${def.type}`;
+      const secs = Math.ceil(pws[def.type] / 60);
+      div.textContent = `${def.label} ${secs}s`;
+      el.appendChild(div);
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+//  PARTICLES
+// ─────────────────────────────────────────────
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1 + Math.random() * 4;
+    game.particles.push({
+      x, y,
+      dx: Math.cos(angle) * speed,
+      dy: Math.sin(angle) * speed,
+      life: 40 + Math.random() * 30,
+      maxLife: 70,
+      r: 1.5 + Math.random() * 2.5,
+      color,
+    });
+  }
+}
+
+function updateParticles() {
+  game.particles = game.particles.filter(p => {
+    p.x += p.dx;
+    p.y += p.dy;
+    p.dx *= 0.92;
+    p.dy *= 0.92;
+    p.life--;
+    const alpha = p.life / p.maxLife;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.color + Math.floor(alpha * 255).toString(16).padStart(2,'0');
+    ctx.fill();
+    return p.life > 0;
+  });
+}
+
+// ─────────────────────────────────────────────
+//  COLLISION DETECTION
+// ─────────────────────────────────────────────
+function rectHit(ax, ay, aw, ah, bx, by, bw, bh) {
+  return Math.abs(ax - bx) < (aw + bw) / 2 && Math.abs(ay - by) < (ah + bh) / 2;
+}
+
+function checkCollisions() {
+  const p = game.player;
+
+  // Player bullets vs enemies
+  game.bullets = game.bullets.filter(b => {
+    let hit = false;
+    game.enemies = game.enemies.filter(e => {
+      if (!hit && rectHit(b.x, b.y, 6, 20, e.x, e.y, e.w * 0.75, e.h * 0.75)) {
+        e.hp--;
+        hit = true;
+        if (e.hp <= 0) {
+          spawnParticles(e.x, e.y, '#ff6600', 18);
+          spawnPowerup(e.x, e.y);
+          game.score += e.score;
+          game.levelKills++;
+          updateScoreDisplay();
+        } else {
+          spawnParticles(e.x, e.y, '#ff8800', 5);
+        }
+        return e.hp > 0;
+      }
+      return true;
+    });
+    // Boss hit
+    if (!hit && game.bossActive && game.boss) {
+      const boss = game.boss;
+      if (rectHit(b.x, b.y, 6, 20, boss.x, boss.y, boss.w * 0.85, boss.h * 0.85)) {
+        boss.hp -= 1;
+        hit = true;
+        spawnParticles(b.x, b.y, '#ff006e', 4);
+        if (boss.hp <= 0) onBossKilled();
+      }
+    }
+    return !hit;
+  });
+
+  // Enemy bullets vs player
+  if (!p.invincible) {
+    game.eBullets = game.eBullets.filter(b => {
+      if (rectHit(b.x, b.y, 10, 10, p.x, p.y, p.w * 0.65, p.h * 0.65)) {
+        if (p.shieldActive) {
+          spawnParticles(b.x, b.y, '#4af', 6);
+        } else {
+          playerHit();
+        }
+        return false;
+      }
+      return true;
+    });
+  }
+
+  // Enemies reaching bottom → damage player
+  game.enemies = game.enemies.filter(e => {
+    if (e.y > gameCanvas.height + e.h) {
+      playerHit();
+      return false;
+    }
+    return true;
+  });
+}
+
+function playerHit() {
+  const p = game.player;
+  if (p.invincible) return;
+  // God mode: absorb hit with a spark effect, never lose HP
+  if (game.godMode) {
+    spawnParticles(p.x, p.y, 'gold', 10);
+    return;
+  }
+  p.hp--;
+  p.invincible = true;
+  p.invincibleTimer = 0;
+  spawnParticles(p.x, p.y, '#ff006e', 15);
+  updateHealthBar();
+  if (p.hp <= 0) gameOver();
+}
+
+// ─────────────────────────────────────────────
+//  LEVEL MANAGEMENT
+// ─────────────────────────────────────────────
+function checkLevelProgress() {
+  if (game.transitioning || game.bossActive) return;
+  if (game.level < game.maxLevels) {
+    if (game.levelKills >= game.killsForLevel + (game.level - 1) * 5) {
+      nextLevel();
+    }
+  } else {
+    // Level 5 — spawn boss when kills threshold met
+    if (game.levelKills >= game.killsForLevel + (game.level - 1) * 5 && !game.boss) {
+      spawnBoss();
+    }
+  }
+}
+
+function nextLevel() {
+  game.transitioning = true;
+  game.level++;
+  game.levelKills = 0;
+  game.enemies = [];
+  game.eBullets = [];
+  showLevelBanner(game.level, 2200, () => { game.transitioning = false; });
+  document.getElementById('level-val').textContent = String(game.level).padStart(2, '0');
+}
+
+function spawnBoss() {
+  game.boss = createBoss();
+  game.bossActive = true;
+  game.enemies = [];
+  game.eBullets = [];
+  document.getElementById('boss-health-wrap').classList.add('show');
+  showLevelBanner('⚠ BOSS ⚠', 2000, null, 'FINAL ENEMY INCOMING');
+}
+
+function onBossKilled() {
+  spawnParticles(game.boss.x, game.boss.y, '#ff006e', 60);
+  spawnParticles(game.boss.x, game.boss.y, '#ffe600', 40);
+  game.score += 5000;
+  game.boss = null;
+  game.bossActive = false;
+  document.getElementById('boss-health-wrap').classList.remove('show');
+  updateScoreDisplay();
+  setTimeout(() => gameWin(), 1500);
+}
+
+// ─────────────────────────────────────────────
+//  UI HELPERS
+// ─────────────────────────────────────────────
+function showLevelBanner(title, duration, cb, sub) {
+  const banner = document.getElementById('level-banner');
+  document.getElementById('banner-title').textContent = typeof title === 'number' ? `LEVEL ${title}` : title;
+  document.getElementById('banner-sub').textContent = sub || (typeof title === 'number' ? 'ENGAGE' : '');
+  banner.classList.add('show');
+  setTimeout(() => {
+    banner.classList.remove('show');
+    if (cb) cb();
+  }, duration);
+}
+
+function updateScoreDisplay() {
+  document.getElementById('score-val').textContent = String(game.score).padStart(6, '0');
+}
+
+function updateHealthBar() {
+  const p = game.player;
+  const fill = document.getElementById('health-bar-fill');
+  const label = document.getElementById('health-bar-label');
+  if (game.godMode) {
+    fill.style.width = '100%';
+    fill.style.background = 'linear-gradient(90deg, gold, #ffe680)';
+    fill.style.boxShadow = '0 0 12px gold';
+    label.textContent = 'HULL INTEGRITY  ∞';
+    label.style.color = 'gold';
+    return;
+  }
+  label.textContent = 'HULL INTEGRITY';
+  label.style.color = '';
+  fill.style.boxShadow = '';
+  const pct = (p.hp / p.maxHp * 100) + '%';
+  fill.style.width = pct;
+  if (p.hp <= 1) fill.style.background = 'linear-gradient(90deg, #ff006e, #ff4444)';
+  else if (p.hp <= 2) fill.style.background = 'linear-gradient(90deg, #ffe600, #ff8800)';
+  else fill.style.background = 'linear-gradient(90deg, var(--neon-green), #00ff88)';
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('hidden');
+}
+
+function hideAllScreens() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+}
+
+// ─────────────────────────────────────────────
+//  GOD MODE CHEAT
+// ─────────────────────────────────────────────
+function activateGodMode() {
+  if (!game.running) return;       // must be in-game
+  if (game.godMode) return;        // already on
+  if (game.godModeUsed) return;    // one-time use per session
+
+  game.godMode = true;
+  game.godModeUsed = true;
+
+  // Restore full HP visually (doesn't matter since dmg is blocked, but nice touch)
+  game.player.hp = game.player.maxHp;
+  updateHealthBar();
+
+  // Show HUD badge
+  document.getElementById('godmode-indicator').classList.add('active');
+
+  // Flash toast
+  const toast = document.getElementById('godmode-toast');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2200);
+
+  // Gold particle burst from ship
+  spawnParticles(game.player.x, game.player.y, 'gold', 40);
+  spawnParticles(game.player.x, game.player.y, '#ffe680', 25);
+}
+
+// ─────────────────────────────────────────────
+//  GAME FLOW
+// ─────────────────────────────────────────────
+function startGame() {
+  hideAllScreens();
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('health-bar-wrap').classList.remove('hidden');
+  if (controlMode === 'buttons') {
+    document.getElementById('touch-controls').classList.add('active');
+  }
+
+  Object.assign(game, {
+    running: true,
+    score: 0,
+    level: 1,
+    bullets: [],
+    eBullets: [],
+    enemies: [],
+    particles: [],
+    powerups: [],
+    boss: null,
+    bossActive: false,
+    frameCount: 0,
+    spawnTimer: 0,
+    levelKills: 0,
+    transitioning: false,
+    _tiltX: 0,
+    godMode: false,
+    godModeUsed: false,
+  });
+
+  game.player = createPlayer();
+  updateScoreDisplay();
+  updateHealthBar();
+  document.getElementById('level-val').textContent = '01';
+  document.getElementById('boss-health-wrap').classList.remove('show');
+  document.getElementById('powerup-display').innerHTML = '';
+
+  showLevelBanner(1, 2000, null, 'ENGAGE');
+  requestAnimationFrame(gameLoop);
+}
+
+function gameOver() {
+  game.running = false;
+  document.getElementById('touch-controls').classList.remove('active');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('health-bar-wrap').classList.add('hidden');
+  document.getElementById('boss-health-wrap').classList.remove('show');
+  document.getElementById('godmode-indicator').classList.remove('active');
+  document.getElementById('go-score').textContent = String(game.score).padStart(6, '0');
+  document.getElementById('go-level').textContent = `REACHED LEVEL ${game.level}`;
+  showScreen('screen-gameover');
+}
+
+function gameWin() {
+  game.running = false;
+  document.getElementById('touch-controls').classList.remove('active');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('health-bar-wrap').classList.add('hidden');
+  document.getElementById('godmode-indicator').classList.remove('active');
+  document.getElementById('win-score').textContent = String(game.score).padStart(6, '0');
+  showScreen('screen-win');
+}
+
+// ─────────────────────────────────────────────
+//  MAIN GAME LOOP
+// ─────────────────────────────────────────────
+function gameLoop() {
+  if (!game.running) return;
+
+  ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+
+  game.frameCount++;
+
+  // Spawn enemies
+  if (!game.bossActive && !game.transitioning) {
+    game.spawnTimer++;
+    const spawnRate = Math.max(28, 80 - (game.level - 1) * 12);
+    if (game.spawnTimer >= spawnRate && game.enemies.length < 8 + game.level * 2) {
+      game.spawnTimer = 0;
+      spawnEnemy();
+    }
+  }
+
+  // Update game objects
+  updatePlayer(game.player);
+  updateEnemies();
+  if (game.bossActive && game.boss) updateBoss(game.boss);
+  updateBullets();
+  updatePowerups();
+  updateParticles();
+  checkCollisions();
+  checkLevelProgress();
+  updateStars();
+
+  drawPlayer(game.player);
+
+  requestAnimationFrame(gameLoop);
+}
+
+// Also run star loop when not playing
+function starLoop() {
+  if (!game.running) {
+    updateStars();
+    requestAnimationFrame(starLoop);
+  }
+}
+starLoop();
+
+// ─────────────────────────────────────────────
+//  CONTROLS SETUP
+// ─────────────────────────────────────────────
+
+// Arrow keys
+document.addEventListener('keydown', e => {
+  if (controlMode !== 'arrows') return;
+  if (e.key === 'ArrowLeft')  game.input.left  = true;
+  if (e.key === 'ArrowRight') game.input.right = true;
+  if (e.key === 'ArrowUp')    game.input.up    = true;
+  if (e.key === 'ArrowDown')  game.input.down  = true;
+  if (e.key === ' ')          game.input.fire  = true;
+  if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
+});
+document.addEventListener('keyup', e => {
+  if (controlMode !== 'arrows') return;
+  if (e.key === 'ArrowLeft')  game.input.left  = false;
+  if (e.key === 'ArrowRight') game.input.right = false;
+  if (e.key === 'ArrowUp')    game.input.up    = false;
+  if (e.key === 'ArrowDown')  game.input.down  = false;
+  if (e.key === ' ')          game.input.fire  = false;
+});
+
+// ── GOD MODE CHEAT KEYS ──
+// PC: press "C" at any time during gameplay
+document.addEventListener('keydown', e => {
+  if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey) {
+    activateGodMode();
+  }
+  // Android/some browsers fire 'AudioVolumeUp' as a KeyboardEvent
+  if (e.key === 'AudioVolumeUp' || e.key === 'VolumeUp') {
+    e.preventDefault();
+    activateGodMode();
+  }
+});
+
+// Mobile: MediaSession volume-up intercept via keydown (works on Android WebView & some browsers)
+// Also listen for the older 'volumeupbutton' custom event fired by Cordova/PWA environments
+document.addEventListener('volumeupbutton', () => activateGodMode());
+
+// iOS/Android fallback: track two rapid volume-up-like touches on a hidden button overlay
+// The most reliable cross-browser approach: we create a transparent overlay button that
+// responds to the `MediaSession` previoustrack action which maps to volume-up on some devices.
+// Additionally, we use a visual secret tap zone at top-right corner for mobile (triple-tap).
+(function setupMobileVolumeCheat() {
+  // Triple-tap on top-right corner within 1s activates god mode on mobile
+  // (fallback for browsers that don't expose volume key events)
+  let tapCount = 0;
+  let tapTimer = null;
+  const wrapper = document.getElementById('game-wrapper');
+  wrapper.addEventListener('touchstart', e => {
+    if (!game.running) return;
+    const touch = e.touches[0];
+    const rect = wrapper.getBoundingClientRect();
+    const relX = touch.clientX - rect.left;
+    const relY = touch.clientY - rect.top;
+    // Top-right corner zone: last 25% width, top 12% height
+    if (relX > rect.width * 0.75 && relY < rect.height * 0.12) {
+      tapCount++;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { tapCount = 0; }, 900);
+      if (tapCount >= 3) {
+        tapCount = 0;
+        activateGodMode();
+      }
+    }
+  }, { passive: true });
+})();
+
+// On-screen buttons
+function setupBtnControl(id, key) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('pointerdown', e => { e.preventDefault(); game.input[key] = true; el.classList.add('pressed'); });
+  el.addEventListener('pointerup',   e => { e.preventDefault(); game.input[key] = false; el.classList.remove('pressed'); });
+  el.addEventListener('pointerleave',e => { e.preventDefault(); game.input[key] = false; el.classList.remove('pressed'); });
+}
+setupBtnControl('btn-left',  'left');
+setupBtnControl('btn-right', 'right');
+setupBtnControl('btn-up',    'up');
+setupBtnControl('btn-down',  'down');
+setupBtnControl('btn-fire',  'fire');
+
+// Auto-release fire for buttons (fire should pulse, not hold)
+document.getElementById('btn-fire')?.addEventListener('pointerdown', () => {
+  game.input.fire = true;
+  setTimeout(() => { game.input.fire = false; }, 80);
+});
+
+// Tilt control via DeviceOrientation
+let tiltEnabled = false;
+function enableTilt() {
+  if (tiltEnabled) return;
+  tiltEnabled = true;
+  window.addEventListener('deviceorientation', e => {
+    if (!game.running || controlMode !== 'tilt') return;
+    const gamma = e.gamma || 0; // left-right tilt (-90 to 90)
+    game._tiltX = Math.max(-1, Math.min(1, gamma / 25));
+  });
+  // Tap to fire for tilt
+  gameCanvas.addEventListener('touchstart', e => {
+    if (controlMode === 'tilt' && game.running) {
+      e.preventDefault();
+      game.input.fire = true;
+      setTimeout(() => { game.input.fire = false; }, 100);
+    }
+  }, { passive: false });
+}
+
+// ─────────────────────────────────────────────
+//  CONTROL SELECT UI
+// ─────────────────────────────────────────────
+const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+
+// Detect PC/mobile and adjust badges
+if (isMobile) {
+  document.getElementById('ctrl-arrows').classList.add('disabled');
+} else {
+  document.getElementById('ctrl-tilt').classList.add('disabled');
+}
+
+document.getElementById('ctrl-buttons').addEventListener('click', () => {
+  controlMode = 'buttons';
+  startGame();
+});
+
+document.getElementById('ctrl-arrows').addEventListener('click', () => {
+  if (isMobile) return;
+  controlMode = 'arrows';
+  startGame();
+});
+
+document.getElementById('ctrl-tilt').addEventListener('click', async () => {
+  if (!isMobile) return;
+  // Request permission on iOS 13+
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const perm = await DeviceOrientationEvent.requestPermission();
+      if (perm !== 'granted') {
+        alert('Tilt permission denied. Please allow motion access in Settings.');
+        return;
+      }
+    } catch (err) {
+      console.warn('Orientation permission error:', err);
+    }
+  }
+  controlMode = 'tilt';
+  enableTilt();
+  showScreen('screen-tilt');
+});
+
+document.getElementById('tilt-start-btn').addEventListener('click', () => {
+  startGame();
+});
+
+document.getElementById('btn-restart').addEventListener('click', () => {
+  showScreen('screen-control');
+  controlMode = null;
+});
+
+document.getElementById('btn-restart2').addEventListener('click', () => {
+  showScreen('screen-control');
+  controlMode = null;
+});
+
+// Init
+showScreen('screen-control');
+</script>
+</body>
+</html>
